@@ -15,10 +15,6 @@ Things to remember when using Claudette:
 
 - [README](https://raw.githubusercontent.com/AnswerDotAI/claudette/refs/heads/main/README.md): Quick start guide and overview
 
-## API
-
-- [API List](https://claudette.answer.ai/apilist.txt): A succint list of all functions and methods in claudette.
-
 ## Optional
 - [Tool loop handling](https://claudette.answer.ai/toolloop.html.md): How to use the tool loop functionality for complex multi-step interactions
 - [Async support](https://claudette.answer.ai/async.html.md): Using Claudette with async/await
