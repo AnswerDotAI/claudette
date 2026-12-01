@@ -18,9 +18,9 @@ dependencies = ['fastcore>=2.1.18', 'msglm>=0.0.13', 'anthropic>=0.52', 'toolslm
 Repository = "https://github.com/AnswerDotAI/claudette"
 Documentation = "https://claudette.answer.ai/"
 
-[project.entry-points.nbdev]
-claudette = "claudette._modidx:d"
 
+[project.entry-points.fastship]
+claudette = "claudette._modidx:d"
 [project.optional-dependencies]
 dev = ['google-auth', 'pycachy']
 
@@ -30,13 +30,19 @@ version = {attr = "claudette.__version__"}
 [tool.setuptools.packages.find]
 include = ["claudette"]
 
-[tool.nbdev]
-to_meta = ["export"]
-allowed_metadata_keys = ['solveit']
-allowed_cell_metadata_keys = ['solveit_ai']
-recursive = false
-jupyter_hooks = true
-custom_sidebar = false
-
 [tool.chkstyle]
 skip_paths = ["_modidx.py"]
+
+[tool.fastship]
+to-meta = ["export"]
+allowed-metadata-keys = ['solveit']
+allowed-cell-metadata-keys = ['solveit_ai']
+recursive = false
+jupyter-hooks = true
+math = "dollars"
+title = "claudette"
+site-url = "https://claudette.answer.ai"
+description = "Claudette is Claude's friend"
+open-graph = true
+twitter-card = true
+toc = true
