@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "claudette"
-dynamic = ["version"]
 description = "Claudette is Claude's friend"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +12,7 @@ authors = [{name = "Jeremy Howard", email = "j@fast.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=2.1.18', 'msglm>=0.0.13', 'anthropic>=0.52', 'toolslm>=0.3.0']
+version = "0.3.16"
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/claudette"
@@ -23,9 +23,6 @@ Documentation = "https://claudette.answer.ai/"
 claudette = "claudette._modidx:d"
 [project.optional-dependencies]
 dev = ['google-auth', 'pycachy']
-
-[tool.setuptools.dynamic]
-version = {attr = "claudette.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["claudette"]
