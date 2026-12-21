@@ -17,6 +17,13 @@ from anthropic.types import TextBlock, Message, ToolUseBlock
 # %% #c187921f
 _final_prompt = "You have no more tool uses. Please summarize your findings. If you did not complete your goal please tell the user what further work needs to be done so they can choose how best to proceed."
 
+def _prompts(chat, pr, max_steps, cont_func, final_prompt):
+    yield pr
+    for step in range(1, max_steps):
+        if chat.c.stop_reason!='tool_use': break
+        yield final_prompt if step==max_steps-1 else None
+        if not cont_func(*chat.h[-3:]): break
+
 # %% #a1f9f70b
 @patch
 @delegates(Chat.__call__)
@@ -30,15 +37,9 @@ def toolloop(self:Chat,
     @save_iter
     def _f(o):
         init_n = len(self.h)
-        r = self(pr, **kwargs)
-        yield r
-        if len(self.last)>1: yield self.last[1]
-        for i in range(max_steps-1):
-            if self.c.stop_reason!='tool_use': break
-            r = self(final_prompt if i==max_steps-2 else None, **kwargs)
-            yield r
+        for prompt in _prompts(self, pr, max_steps, cont_func, final_prompt):
+            yield self(prompt, **kwargs)
             if len(self.last)>1: yield self.last[1]
-            if not cont_func(*self.h[-3:]): break
         o.value = self.h[init_n+1:]
     return _f()
 
@@ -60,14 +61,8 @@ def toolloop(
     @save_iter
     async def _f(o):
         init_n = len(self.h)
-        r = await self(pr, **kwargs)
-        yield r
-        if len(self.last)>1: yield self.last[1]
-        for i in range(max_steps-1):
-            if self.c.stop_reason != 'tool_use': break
-            r = await self(final_prompt if i==max_steps-2 else None, **kwargs)
-            yield r
+        for prompt in _prompts(self, pr, max_steps, cont_func, final_prompt):
+            yield await self(prompt, **kwargs)
             if len(self.last)>1: yield self.last[1]
-            if not cont_func(*self.h[-3:]): break
         o.value = self.h[init_n+1:]
     return _f()

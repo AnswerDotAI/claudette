@@ -4,12 +4,11 @@
 
 # %% auto #0
 __all__ = ['empty', 'model_types', 'all_models', 'models', 'models_aws', 'models_goog', 'text_only_models',
-           'has_streaming_models', 'has_system_prompt_models', 'has_temperature_models', 'has_extended_thinking_models',
-           'pricing', 'server_tool_pricing', 'can_stream', 'can_set_system_prompt', 'can_set_temperature',
-           'can_use_extended_thinking', 'find_block', 'server_tool_usage', 'usage', 'Client', 'get_types',
-           'mk_tool_choice', 'get_pricing', 'get_costs', 'ToolResult', 'mk_funcres', 'allowed_tools', 'limit_ns',
-           'mk_toolres', 'tool', 'Chat', 'think_md', 'search_conf', 'find_blocks', 'blks2cited_txt', 'contents',
-           'mk_msg', 'mk_msgs']
+           'has_streaming_models', 'has_system_prompt_models', 'has_extended_thinking_models', 'pricing',
+           'server_tool_pricing', 'can_stream', 'can_set_system_prompt', 'can_use_extended_thinking', 'find_block',
+           'server_tool_usage', 'usage', 'Client', 'get_types', 'mk_tool_choice', 'get_pricing', 'get_costs',
+           'ToolResult', 'mk_funcres', 'allowed_tools', 'limit_ns', 'mk_toolres', 'tool', 'Chat', 'think_md',
+           'search_conf', 'find_blocks', 'blks2cited_txt', 'contents', 'mk_msg', 'mk_msgs']
 
 # %% #033c76fd
 import inspect, typing, json
@@ -99,7 +98,6 @@ text_only_models = ('claude-3-5-haiku-20241022',)
 # %% #2411f28d
 has_streaming_models = set(all_models)
 has_system_prompt_models = set(all_models)
-has_temperature_models = set(all_models)
 has_extended_thinking_models = {
     'claude-opus-4-6', 'claude-sonnet-4-6',
     'claude-opus-4-5', 'claude-sonnet-4-5', 'claude-haiku-4-5',
@@ -109,7 +107,6 @@ has_extended_thinking_models = {
 # %% #12a68d54
 def can_stream(m): return m in has_streaming_models
 def can_set_system_prompt(m): return m in has_system_prompt_models
-def can_set_temperature(m): return m in has_temperature_models
 def can_use_extended_thinking(m): return m in has_extended_thinking_models
 
 # %% #eba620ce
@@ -191,12 +188,13 @@ def __add__(self:Usage, b):
 
 # %% #3b873aaf
 class Client:
+    _sdk = Anthropic
     def __init__(self, model, cli=None, log=False, cache=False):
         "Basic Anthropic messages client."
         self.model,self.use = model,usage()
         self.text_only = model in text_only_models
         self.log = [] if log else None
-        self.c = (cli or Anthropic(default_headers={'anthropic-beta': 'prompt-caching-2024-07-31'}))
+        self.c = cli or self._sdk(default_headers={'anthropic-beta': 'prompt-caching-2024-07-31'})
         self.cache = cache
 
 # %% #8015d3f3
@@ -247,22 +245,23 @@ def mk_tool_choice(choose:Union[str,bool,None])->dict:
 
 # %% #b1604237
 @patch
-def _precall(self:Client, msgs, prefill, sp, temp, maxtok, maxthinktok, stream,
-             stop, tools, tool_choice, kwargs):
+def _request(self:Client, msgs, sp, maxtok, maxthinktok, prefill, stream, stop, tools, tool_choice, cb, kwargs):
     if tools: kwargs['tools'] = [get_schema(o) if callable(o) else o for o in listify(tools)]
-    if tool_choice: kwargs['tool_choice'] = mk_tool_choice(tool_choice)
-    if maxthinktok: 
-        kwargs['thinking'] = {'type':'enabled', 'budget_tokens':maxthinktok} 
-        temp,prefill = 1,''
-    pref = [prefill.strip()] if prefill else []
-    if not isinstance(msgs,list): msgs = [msgs]
-    if stop is not None:
-        if not isinstance(stop, (list)): stop = [stop]
-        kwargs["stop_sequences"] = stop
-    msgs = mk_msgs(msgs+pref, cache=self.cache, cache_last_ckpt_only=self.cache)
-    assert not ('image' in get_types(msgs) and self.text_only), f"Images not supported by: {self.model}"
-    kwargs |= dict(max_tokens=maxtok, system=sp, temperature=temp)
-    return msgs, kwargs
+    if tool_choice: kwargs['tool_choice'] = tool_choice if isinstance(tool_choice, dict) else mk_tool_choice(tool_choice)
+    if maxthinktok:
+        kwargs['thinking'] = dict(type='enabled', budget_tokens=maxthinktok)
+        prefill = ''
+    if stop is not None: kwargs['stop_sequences'] = stop if isinstance(stop, list) else [stop]
+    if not isinstance(msgs, list): msgs = [msgs]
+    if prefill: msgs = msgs + [prefill.strip()]
+    msgs = mk_msgs(msgs, cache=self.cache, cache_last_ckpt_only=self.cache)
+    assert not (self.text_only and 'image' in get_types(msgs)), f"Images not supported by: {self.model}"
+    kwargs |= dict(max_tokens=maxtok, system=sp)
+    def finish(v):
+        self._log(v, prefill=prefill, msgs=msgs, **kwargs)
+        if cb: return cb(v)
+    f = self.c.messages.stream if stream else self.c.messages.create
+    return f(model=self.model, messages=msgs, **kwargs),prefill,finish
 
 # %% #95bddb45
 @patch
@@ -271,7 +270,6 @@ def __call__(
     self:Client,
     msgs:list, # List of messages in the dialog
     sp='', # The system prompt
-    temp=0, # Temperature
     maxtok=4096, # Maximum tokens
     maxthinktok=0, # Maximum thinking tokens
     prefill='', # Optional prefill to pass to Claude as start of its response
@@ -283,17 +281,10 @@ def __call__(
     **kwargs
 ):
     "Make a call to Claude."
-    msgs,kwargs = self._precall(msgs, prefill, sp, temp, maxtok, maxthinktok, stream,
-                                stop, tools, tool_choice, kwargs)
-    m = self.c.messages
-    f = m.stream if stream else m.create
-    res = f(model=self.model, messages=msgs, **kwargs)
-    def _cb(v):
-        self._log(v, prefill=prefill, msgs=msgs, **kwargs)
-        if cb: cb(v)
-    if stream: return _stream(res, prefill, _cb)
-    try: return res
-    finally: _cb(res)
+    res,prefill,finish = self._request(msgs, sp, maxtok, maxthinktok, prefill, stream, stop, tools, tool_choice, cb, kwargs)
+    if stream: return _stream(res, prefill, finish)
+    finish(res)
+    return res
 
 # %% #9bfce1dc
 pricing = {  # model type: $ / million tokens (input, output, cache write, cache read)
@@ -453,13 +444,13 @@ def tool(func):
 
 # %% #755dd2a1
 class Chat:
+    _client = Client
     def __init__(
         self,
         model:Optional[str]=None, # Model to use (leave empty if passing `cli`)
         cli:Optional[Client]=None, # Client to use (leave empty if passing `model`)
         sp='', # Optional system prompt
         tools:Optional[list]=None, # List of tools to make available to Claude
-        temp=0, # Temperature
         cont_pr:Optional[str]=None, # User prompt to continue an assistant response
         cache: bool = False,  # Use Claude cache?
         hist: list = None,  # Initialize history
@@ -468,11 +459,11 @@ class Chat:
         "Anthropic chat client."
         assert model or cli
         assert cont_pr != "", "cont_pr may not be an empty string"
-        self.c = (cli or Client(model, cache=cache))
+        self.c = cli or self._client(model, cache=cache)
         if hist is None: hist=[]
         if tools: tools = [tool(t) for t in listify(tools)]
         if ns is None: ns=tools
-        self.h,self.sp,self.tools,self.cont_pr,self.temp,self.cache,self.ns = hist,sp,tools,cont_pr,temp,cache,ns
+        store_attr('sp,tools,cont_pr,cache,ns', h=hist)
 
     @property
     def use(self): return self.c.use
@@ -502,7 +493,6 @@ def _append_pr(self:Chat, pr=None):
 def __call__(
     self:Chat,
     pr=None,  # Prompt / message
-    temp=None, # Temperature
     maxtok=4096, # Maximum tokens
     maxthinktok=0, # Maximum thinking tokens
     stream=False, # Stream response?
@@ -510,12 +500,11 @@ def __call__(
     tool_choice:Optional[dict]=None, # Optionally force use of some tool
     **kw
 ):
-    if temp is None: temp=self.temp
     self._append_pr(pr)
     def _cb(v):
         self.last = mk_toolres(v, ns=limit_ns(self.ns, self.tools, tool_choice))
         self.h += self.last
-    return self.c(self.h, stream=stream, prefill=prefill, sp=self.sp, temp=temp, maxtok=maxtok, maxthinktok=maxthinktok,
+    return self.c(self.h, stream=stream, prefill=prefill, sp=self.sp, maxtok=maxtok, maxthinktok=maxthinktok,
                  tools=self.tools, tool_choice=tool_choice, cb=_cb, **kw)
 
 # %% #49c3a35a
@@ -568,33 +557,25 @@ def search_conf(max_uses:int=None, allowed_domains:list=None, blocked_domains:li
 
 # %% #786e2e8f
 def find_blocks(r, blk_type=TextBlock, type='text'):
-    "Helper to find all blocks of type `blk_type` in response `r`."
-    def f(b): return (b.get('type')=='text') if isinstance(b, dict) else (isinstance(b, TextBlock))
-    return [b for b in getattr(r, "content", []) if f(b)]
+    "Return blocks matching `blk_type` for SDK objects or `type` for dictionaries."
+    def matches(b): return b.get('type')==type if isinstance(b, dict) else isinstance(b, blk_type)
+    return [b for b in getattr(r, 'content', []) if matches(b)]
 
 # %% #babfac4e
 def blks2cited_txt(txt_blks):
-    "Helper to get the contents from a list of `TextBlock`s, with citations."
-    text_sections, citations = [], []
+    "Render text blocks with numbered Markdown footnotes."
+    body,refs = [],[]
     for blk in txt_blks:
         if isinstance(blk, dict): blk = AttrDict(blk)
-        section = blk.text
-        if getattr(blk, 'citations', None):
-            markers = []
-            for cit in blk.citations:
-                citations.append(cit)
-                markers.append(f"[^{len(citations)}]")
-            section = f"{section} " + " ".join(markers)
-        text_sections.append(section)
-    body = "".join(text_sections)
-    def _cite(i, cit):
-        esc = cit.cited_text.replace('"', r'\"')
-        src = getattr(cit, 'url', None) or cit.document_title
-        return f'[^{i+1}]: {src}\n\t"{esc}"'
-    if citations:
-        refs = '\n\n'.join(L.enumerate(citations).map(star(_cite)))
-        body = f"{body}\n\n{refs}" if body else refs
-    return body
+        body.append(blk.text)
+        for cit in getattr(blk, 'citations', None) or []:
+            if isinstance(cit, dict): cit = AttrDict(cit)
+            marker = f'[^{len(refs)+1}]'
+            body.append(' '+marker)
+            esc = cit.cited_text.replace('"', r'\"')
+            src = getattr(cit, 'url', None) or cit.document_title
+            refs.append(f'{marker}: {src}\n\t"{esc}"')
+    return '\n\n'.join([''.join(body), *refs])
 
 # %% #26ae307a
 def contents(r, show_thk=True):
