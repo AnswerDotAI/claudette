@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.3.17
+
+### New Features
+
+- Remove the obsolete get_pricing helper ([#116](https://github.com/AnswerDotAI/claudette/pull/116)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.3.16
 
 ### Breaking Changes
