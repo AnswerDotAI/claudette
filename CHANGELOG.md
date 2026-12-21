@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.3.16
+
+### Breaking Changes
+
+- Remove unsupported temperature options ([#115](https://github.com/AnswerDotAI/claudette/pull/115)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.3.15
 
 - Move funccall to fastcore
