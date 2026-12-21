@@ -12,7 +12,7 @@ authors = [{name = "Jeremy Howard", email = "j@fast.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=2.1.18', 'msglm>=0.0.13', 'anthropic>=0.52']
-version = "0.3.17"
+version = "0.3.18"
 
 [project.urls]
 Repository = "https://github.com/AnswerDotAI/claudette"
