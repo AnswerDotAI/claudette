@@ -759,7 +759,6 @@ To enable extended thinking, simply specify the number of thinking tokens using 
 Some important notes about extended thinking:
 
 - Only available with select models
-- Automatically sets `temperature=1` when enabled (required for thinking to work)
 - Cannot be used with `prefill` (these features are incompatible)
 - Thinking is presented in a separate collapsible block in the response
 - The thinking tokens count toward your usage but help with complex reasoning

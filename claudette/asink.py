@@ -19,10 +19,8 @@ from msglm import mk_msg_anthropic as mk_msg, mk_msgs_anthropic as mk_msgs
 
 # %% #3b873aaf
 class AsyncClient(Client):
-    def __init__(self, model, cli=None, log=False, cache=False):
-        "Async Anthropic messages client."
-        super().__init__(model,cli,log,cache)
-        if not cli: self.c = AsyncAnthropic(default_headers={'anthropic-beta': 'prompt-caching-2024-07-31'})
+    "Async Anthropic messages client."
+    _sdk = AsyncAnthropic
 
 # %% #eeaaf8f4
 @asave_iter
@@ -31,7 +29,7 @@ async def _astream(o, cm, prefill, cb):
         yield prefill
         async for x in s.text_stream: yield x
         o.value = await s.get_final_message()
-        await cb(o.value)
+        await maybe_await(cb(o.value))
 
 # %% #509d1ae4
 @patch
@@ -39,7 +37,6 @@ async def _astream(o, cm, prefill, cb):
 async def __call__(self:AsyncClient,
              msgs:list, # List of messages in the dialog
              sp='', # The system prompt
-             temp=0, # Temperature
              maxtok=4096, # Maximum tokens
              maxthinktok=0, # Maximum thinking tokens
              prefill='', # Optional prefill to pass to Claude as start of its response
@@ -50,18 +47,11 @@ async def __call__(self:AsyncClient,
              cb=None, # Callback to pass result to when complete
              **kwargs):
     "Make an async call to Claude."
-    msgs,kwargs = self._precall(msgs, prefill, sp, temp, maxtok, maxthinktok, stream,
-                                stop, tools, tool_choice, kwargs)
-    m = self.c.messages
-    f = m.stream if stream else m.create
-    res = f(model=self.model, messages=msgs, **kwargs)
-    async def _cb(v):
-        self._log(v, prefill=prefill, msgs=msgs, **kwargs)
-        if cb: await cb(v)
-    if stream: return _astream(res, prefill, _cb)
+    res,prefill,finish = self._request(msgs, sp, maxtok, maxthinktok, prefill, stream, stop, tools, tool_choice, cb, kwargs)
+    if stream: return _astream(res, prefill, finish)
     res = await res
-    try: return res
-    finally: await _cb(res)
+    await maybe_await(finish(res))
+    return res
 
 # %% #001fa20e
 async def mk_funcres_async(fc, ns):
@@ -102,13 +92,13 @@ async def structured(self:AsyncClient,
 # %% #a77d1edb
 @delegates()
 class AsyncChat(Chat):
+    _client = AsyncClient
     def __init__(self,
                  model:Optional[str]=None, # Model to use (leave empty if passing `cli`)
                  cli:Optional[Client]=None, # Client to use (leave empty if passing `model`)
                  **kwargs):
         "Anthropic async chat client."
         super().__init__(model, cli, **kwargs)
-        if not cli: self.c = AsyncClient(model)
 
 # %% #8e5ab3be
 @patch
@@ -121,16 +111,14 @@ async def _append_pr(self:AsyncChat, pr=None):
 @patch
 async def __call__(self:AsyncChat,
                    pr=None,  # Prompt / message
-                   temp=None, # Temperature
                    maxtok=4096, # Maximum tokens
                    maxthinktok=0, # Maximum thinking tokens
                    stream=False, # Stream response?
                    prefill='', # Optional prefill to pass to Claude as start of its response
                    tool_choice:Optional[Union[str,bool,dict]]=None, # Optionally force use of some tool
                    **kw):
-    if temp is None: temp=self.temp
     await self._append_pr(pr)
     async def _cb(v):
         self.last = await mk_toolres_async(v, ns=limit_ns(self.ns, self.tools, tool_choice))
         self.h += self.last
-    return await self.c(self.h, stream=stream, prefill=prefill, sp=self.sp, temp=temp, maxtok=maxtok, maxthinktok=maxthinktok, tools=self.tools, tool_choice=tool_choice, cb=_cb, **kw)
+    return await self.c(self.h, stream=stream, prefill=prefill, sp=self.sp, maxtok=maxtok, maxthinktok=maxthinktok, tools=self.tools, tool_choice=tool_choice, cb=_cb, **kw)

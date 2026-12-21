@@ -11,7 +11,7 @@ license = "Apache-2.0"
 authors = [{name = "Jeremy Howard", email = "j@fast.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 4 - Beta", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
-dependencies = ['fastcore>=2.1.18', 'msglm>=0.0.13', 'anthropic>=0.52', 'toolslm>=0.3.0']
+dependencies = ['fastcore>=2.1.18', 'msglm>=0.0.13', 'anthropic>=0.52']
 version = "0.3.16"
 
 [project.urls]
@@ -22,7 +22,7 @@ Documentation = "https://claudette.answer.ai/"
 [project.entry-points.fastship]
 claudette = "claudette._modidx:d"
 [project.optional-dependencies]
-dev = ['google-auth', 'pycachy']
+dev = ['google-auth', 'pycachy>=0.0.25']
 
 [tool.setuptools.packages.find]
 include = ["claudette"]
