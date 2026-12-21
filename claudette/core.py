@@ -6,9 +6,9 @@
 __all__ = ['empty', 'model_types', 'all_models', 'models', 'models_aws', 'models_goog', 'text_only_models',
            'has_streaming_models', 'has_system_prompt_models', 'has_extended_thinking_models', 'pricing',
            'server_tool_pricing', 'can_stream', 'can_set_system_prompt', 'can_use_extended_thinking', 'find_block',
-           'server_tool_usage', 'usage', 'Client', 'get_types', 'mk_tool_choice', 'get_pricing', 'get_costs',
-           'ToolResult', 'mk_funcres', 'allowed_tools', 'limit_ns', 'mk_toolres', 'tool', 'Chat', 'think_md',
-           'search_conf', 'find_blocks', 'blks2cited_txt', 'contents', 'mk_msg', 'mk_msgs']
+           'server_tool_usage', 'usage', 'Client', 'get_types', 'mk_tool_choice', 'get_costs', 'ToolResult',
+           'mk_funcres', 'allowed_tools', 'limit_ns', 'mk_toolres', 'tool', 'Chat', 'think_md', 'search_conf',
+           'find_blocks', 'blks2cited_txt', 'contents', 'mk_msg', 'mk_msgs']
 
 # %% #033c76fd
 import inspect, typing, json
@@ -294,10 +294,6 @@ pricing = {  # model type: $ / million tokens (input, output, cache write, cache
     'haiku-3': (0.25, 1.25, 0.3, 0.03),
     'haiku-3-5': (1, 3, 1.25, 0.1),
 }
-
-# %% #2a1f2e67
-def get_pricing(m, u):
-    return pricing[m][:3] if u.prompt_token_count < 128_000 else pricing[m][3:]
 
 # %% #cfa8da09
 server_tool_pricing = {
