@@ -23,7 +23,7 @@ class AsyncClient(Client):
     _sdk = AsyncAnthropic
 
 # %% #eeaaf8f4
-@asave_iter
+@save_iter
 async def _astream(o, cm, prefill, cb):
     async with cm as s:
         yield prefill
