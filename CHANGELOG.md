@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.3.18
+
+### Bug Fixes
+
+- Clarify text editor line ranges and restore the numbered example ([#117](https://github.com/AnswerDotAI/claudette/pull/117)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.3.17
 
 ### New Features
