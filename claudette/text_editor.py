@@ -10,25 +10,25 @@ from pathlib import Path
 
 # %% #424337d8
 def view(path:str, view_range:tuple[int,int]=None, nums:bool=False):
-    'View directory or file contents with optional line range and numbers'
+    'List a directory or read a file. File ranges include both line numbers, starting at 1. End at -1 to read to EOF. With `nums`, show the original line numbers.'
     try:
         p = Path(path).expanduser().resolve()
         if not p.exists(): return f'Error: File not found: {p}'
         if p.is_dir():
-            res = [str(f) for f in p.glob('**/*') 
-                   if not any(part.startswith('.') for part in f.relative_to(p).parts)]
-            return f'Directory contents of {p}:\n' + '\n'.join(res)
-        
+            paths = (str(f) for f in p.rglob('*') if not any(part.startswith('.') for part in f.relative_to(p).parts))
+            return f'Directory contents of {p}:\n' + '\n'.join(paths)
+
         lines = p.read_text().splitlines()
-        s,e = 1,len(lines)
+        start = 1
         if view_range:
-            s,e = view_range
-            if not (1 <= s <= len(lines)): return f'Error: Invalid start line {s}'
-            if e != -1 and not (s <= e <= len(lines)): return f'Error: Invalid end line {e}'
-            lines = lines[s-1:None if e==-1 else e]
-            
-        return '\n'.join([f'{i+s-1:6d} │ {l}' for i,l in enumerate(lines,1)] if nums else lines)
-    except Exception as e: return f'Error viewing file: {str(e)}'
+            start,end = view_range
+            if not 1 <= start <= len(lines): return f'Error: Invalid start line {start}'
+            if end == -1: end = len(lines)
+            if not start <= end <= len(lines): return f'Error: Invalid end line {end}'
+            lines = lines[start-1:end]
+        if nums: lines = (f'{i:6d} │ {line}' for i,line in enumerate(lines, start))
+        return '\n'.join(lines)
+    except Exception as e: return f'Error viewing file: {e}'
 
 # %% #e3494862
 def create(path: str, file_text: str, overwrite:bool=False) -> str:
