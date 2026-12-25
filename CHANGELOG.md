@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 0.3.19
+
+### Bug Fixes
+
+- Show all tool results without printing embedded image data ([#118](https://github.com/AnswerDotAI/claudette/pull/118)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 0.3.18
 
 ### Bug Fixes
