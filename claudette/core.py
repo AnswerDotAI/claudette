@@ -110,17 +110,23 @@ def can_set_system_prompt(m): return m in has_system_prompt_models
 def can_use_extended_thinking(m): return m in has_extended_thinking_models
 
 # %% #eba620ce
-def _type(x):
-    try: return x.type
-    except AttributeError: return x.get('type')
-
 def find_block(
     r:abc.Mapping, # The message to look in
     blk_type:type|str=TextBlock  # The type of block to find
 ):
     "Find the first block of type `blk_type` in `r.content`."
-    f = (lambda x:_type(x)==blk_type) if isinstance(blk_type,str) else (lambda x:isinstance(x,blk_type))
-    return first(o for o in r.content if f(o))
+    if isinstance(blk_type, str): return first(b for b in r.content if nested_idx(b, 'type')==blk_type)
+    return first(b for b in r.content if isinstance(b, blk_type))
+
+def _plain_content(r):
+    if not isinstance(r.content, (list, tuple)): return str(r.content)
+    def fmt(blk):
+        if isinstance(blk, dict): blk = AttrDict(blk)
+        if hasattr(blk, 'text'): return blk.text.strip()
+        if hasattr(blk, 'content'): return _plain_content(blk).strip()
+        if hasattr(blk, 'source'): return f'*Media Type - {blk.type}*'
+        return str(blk)
+    return '\n'.join(fmt(b) for b in r.content if nested_idx(b, 'type')!='thinking')
 
 # %% #17924d0c
 @patch
@@ -508,14 +514,7 @@ def __call__(
 def _repr_markdown_(self:Chat):
     if not hasattr(self.c, 'result'): return 'No results yet'
     last_msg = contents(self.c.result)
-    
-    def fmt_msg(m):
-        t = contents(m)
-        if isinstance(t, dict): return t['content']
-        return t
-        
-    history = '\n\n'.join(f"**{m['role']}**: {fmt_msg(m)}" 
-                         for m in self.h)
+    history = '\n\n'.join(f"**{m['role']}**: {contents(m)}" for m in self.h)
     det = self.c._repr_markdown_().split('\n\n')[-1]
     if history: history = f"""
 <details>
@@ -575,18 +574,8 @@ def blks2cited_txt(txt_blks):
 
 # %% #26ae307a
 def contents(r, show_thk=True):
-    "Helper to get the contents from Claude response `r`."
-    blks = find_blocks(r, blk_type=TextBlock)
-    content = None
-    if blks: content = blks2cited_txt(blks)
-    if show_thk:
-        tk_blk = find_block(r, blk_type=ThinkingBlock)
-        if tk_blk: return think_md(content, tk_blk.thinking.strip())
-    if not content:
-        blk = find_block(r)
-        if not blk and getattr(r, "content", None): blk = r.content
-        if hasattr(blk, "text"): content = blk.text.strip()
-        elif hasattr(blk, "content"): content = blk.content.strip()
-        elif hasattr(blk, "source"): content = f"*Media Type - {blk.type}*"
-        else: content = str(blk)
+    "Render Claude's text and citations, or show tool results and media labels when there's no text."
+    if isinstance(r.content, str): return r.content
+    content = blks2cited_txt(find_blocks(r)) or _plain_content(r)
+    if show_thk and (tk := find_block(r, 'thinking')): return think_md(content, nested_idx(tk, 'thinking').strip())
     return content
