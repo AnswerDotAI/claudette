@@ -8,6 +8,16 @@ __all__ = ['text_editor_conf', 'view', 'create', 'insert', 'str_replace', 'str_r
 # %% #160edb4f
 from pathlib import Path
 
+def _read_text(p:Path):
+    "Contents of UTF-8 file `p` with LF line endings, and the line ending the file uses"
+    text = p.read_bytes().decode('utf-8')
+    nl = '\r\n' if '\r\n' in text else '\n'
+    return text.replace('\r\n', '\n'), nl
+
+def _write_text(p:Path, text:str, nl:str):
+    "Write `text` to `p` as UTF-8 with line ending `nl`. Encoding happens before the file is opened."
+    p.write_bytes(text.replace('\r\n', '\n').replace('\n', nl).encode('utf-8'))
+
 # %% #424337d8
 def view(path:str, view_range:tuple[int,int]=None, nums:bool=False):
     'List a directory or read a file. File ranges include both line numbers, starting at 1. End at -1 to read to EOF. With `nums`, show the original line numbers.'
@@ -18,7 +28,7 @@ def view(path:str, view_range:tuple[int,int]=None, nums:bool=False):
             paths = (str(f) for f in p.rglob('*') if not any(part.startswith('.') for part in f.relative_to(p).parts))
             return f'Directory contents of {p}:\n' + '\n'.join(paths)
 
-        lines = p.read_text().splitlines()
+        lines = _read_text(p)[0].splitlines()
         start = 1
         if view_range:
             start,end = view_range
@@ -38,7 +48,7 @@ def create(path: str, file_text: str, overwrite:bool=False) -> str:
         if p.exists():
             if not overwrite: return f'Error: File already exists: {p}'
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(file_text)
+        p.write_bytes(file_text.encode('utf-8'))
         return f'Created file {p} containing:\n{file_text}'
     except Exception as e: return f'Error creating file: {str(e)}'
 
@@ -49,12 +59,14 @@ def insert(path: str, insert_line: int, new_str: str) -> str:
         p = Path(path)
         if not p.exists(): return f'Error: File not found: {p}'
             
-        content = p.read_text().splitlines()
+        text,nl = _read_text(p)
+        content = text.splitlines()
         if not (0 <= insert_line <= len(content)): return f'Error: Invalid line number {insert_line}'
             
         content.insert(insert_line, new_str)
         new_content = '\n'.join(content)
-        p.write_text(new_content)
+        if text.endswith('\n'): new_content += '\n'
+        _write_text(p, new_content, nl)
         return f'Inserted text at line {insert_line} in {p}.\nNew contents:\n{new_content}'
     except Exception as e: return f'Error inserting text: {str(e)}'
 
@@ -65,14 +77,15 @@ def str_replace(path: str, old_str: str, new_str: str) -> str:
         p = Path(path)
         if not p.exists(): return f'Error: File not found: {p}'
             
-        content = p.read_text()
+        content,nl = _read_text(p)
+        old_str = old_str.replace('\r\n', '\n')
         count = content.count(old_str)
         
         if count == 0: return 'Error: Text not found in file'
         if count > 1: return f'Error: Multiple matches found ({count})'
             
         new_content = content.replace(old_str, new_str, 1)
-        p.write_text(new_content)
+        _write_text(p, new_content, nl)
         return f'Replaced text in {p}.\nNew contents:\n{new_content}'
     except Exception as e: return f'Error replacing text: {str(e)}'
 
