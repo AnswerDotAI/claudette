@@ -15,6 +15,7 @@ from fastcore.funccall import get_schema, mk_ns, call_func, call_func_async
 from fastcore.meta import delegates
 from fastcore.utils import *
 from .core import *
+from .core import _img_content
 from msglm import mk_msg_anthropic as mk_msg, mk_msgs_anthropic as mk_msgs
 
 # %% #3b873aaf
@@ -58,7 +59,9 @@ async def mk_funcres_async(fc, ns):
     "Given tool use block `fc`, get tool result, and create a tool_result response."
     try: res = await call_func_async(fc.name, fc.input, ns=ns, raise_on_err=False)
     except KeyError: res = f"Error - tool not defined in the tool_schemas: {fc.name}"
-    return dict(type="tool_result", tool_use_id=fc.id, content=str(res))
+    if isinstance(res, ToolResult) and res.result_type=="image/png": res = _img_content(res.data)
+    else: res = str(res)
+    return dict(type="tool_result", tool_use_id=fc.id, content=res)
 
 # %% #95722de4
 async def mk_toolres_async(
